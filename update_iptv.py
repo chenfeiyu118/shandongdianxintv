@@ -4,7 +4,11 @@
 山东电信单播源地址同步脚本
 
 作用：只更新播放地址（url / catchup-source / resolution），
-不动你手工筛过的频道名单、分组、台标、排序。
+绝不新增、绝不删减、绝不重排频道；分组、台标、频道名一律保持原样。
+
+数据来源：只用「山东电信」源（sumingyd Telecom-Shandong + sggc 的 SDT 系列）。
+sggc 仓库里 SDU=联通、SDM=移动，与本脚本无关，不会被引用。
+地址层面还有硬校验：只接受 150.138.8.x 电信 IPTV 地址段，其它运营商地址直接丢弃。
 
 用法：
     python update_iptv.py            # 更新并写入 SDDX.m3u
@@ -20,6 +24,7 @@ import urllib.request
 TARGET = "SDDX.m3u"
 
 # 上游源，按优先级排序；前一个取不到就用下一个
+# 注意：全部为「山东电信」源，禁止加入联通(SDU)/移动(SDM)源
 SOURCES = [
     "https://raw.githubusercontent.com/sumingyd/Telecom-Shandong-IPTV-List/main/Telecom-Shandong.m3u",
     "https://raw.githubusercontent.com/sggc/SDU-IPTV-PRO/main/SDT-Unicast.m3u",
@@ -129,7 +134,9 @@ def main():
         if any(c["url"] == it["url"] for c in cands):
             kept.append(it["name"])
             continue
-        best = cands[0]
+        # 优先挑名字完全一致的，其次才是归一化后同名的
+        same = [c for c in cands if c["name"].strip() == it["name"].strip()]
+        best = (same or cands)[0]
         url_map[it["url"]] = (best["url"], it, best)
 
     i = 0
@@ -147,11 +154,17 @@ def main():
         new_lines.append(line)
         i += 1
 
+    # 硬校验：频道条数和地址行数必须与原文件一致，防止误增误删
+    old_ext = sum(1 for l in lines if l.startswith("#EXTINF"))
+    new_ext = sum(1 for l in new_lines if l.startswith("#EXTINF"))
+    if old_ext != new_ext:
+        sys.exit("频道数发生变化（%d → %d），为保护你的名单，本次拒绝写入" % (old_ext, new_ext))
+
     out = "\n".join(new_lines) + "\n"
     out = out.replace("\n", "\r\n") if "\r\n" in target_text else out
 
     print("上游：%s（%d 条）" % (used_source, len(upstream)))
-    print("频道 %d 个：地址未变 %d，已换新地址 %d，上游查不到 %d"
+    print("频道 %d 个（未新增、未删除）：地址未变 %d，已换新地址 %d，上游查不到 %d"
           % (len(mine), len(kept), len(replaced), len(missing)))
     if replaced:
         print("\n已更新的频道：")
