@@ -1,10 +1,13 @@
 
+Enter file contents here
+
 name: 更新单播源地址
 
 on:
   schedule:
-    # 每天 UTC 04:00（北京时间 12:00）跑一次
-    - cron: "0 4 * * *"
+    # 每周一 00:00（北京时间）跑一次 = 每周日 16:00 UTC
+    # 注意 GitHub 只有 UTC，cron 里 day-of-week 0 = 周日
+    - cron: "0 16 * * 0"
   workflow_dispatch:
 
 permissions:
