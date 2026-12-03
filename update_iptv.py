@@ -118,6 +118,10 @@ def main():
     new_lines = []
     url_map = {}
     for it in mine:
+        # 备用频道分组里的条目是手工维护的备份线路，一律不动
+        if attr(it["meta"], "group-title") == "备用频道" or it["name"].endswith(("备", "备用A", "备用B")):
+            kept.append(it["name"])
+            continue
         cands = index.get(norm(it["name"]), [])
         if not cands:
             missing.append(it["name"])
